@@ -5,6 +5,7 @@
 name = "skill-passport-portal"
 compatibility_date = "2026-06-08"
 compatibility_flags = ["nodejs_compat"]
+main = "functions/_worker.js"
 
 # ============================================================================
 # DURABLE OBJECT BINDINGS
