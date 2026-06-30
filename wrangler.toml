@@ -2,7 +2,7 @@
 # Production vars are configured in Cloudflare dashboard.
 # For local dev: wrangler pages dev ./dist
 
-name = "skill-passport-portal"
+name = "skillpassport"
 compatibility_date = "2026-06-08"
 compatibility_flags = ["nodejs_compat"]
 main = "functions/_worker.js"
