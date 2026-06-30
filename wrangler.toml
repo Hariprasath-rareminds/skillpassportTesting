@@ -2,7 +2,7 @@
 # Production vars are configured in Cloudflare dashboard.
 # For local dev: wrangler pages dev ./dist
 
-name = "skill-passport-portal"
+name = "skillpassport"
 compatibility_date = "2026-06-08"
 compatibility_flags = ["nodejs_compat"]
 main = "functions/_worker.js"
@@ -58,7 +58,7 @@ ENVIRONMENT = "production"
 REALTIME_PARTITIONS = "10"
 EMAIL_WORKER_URL="https://shared-email-api.hariprasath.workers.dev/"
 VITE_SUPABASE_URL="https://hweljtkqictqpwxbuwre.supabase.co"
-VITE_SSO_URL="https://immjnkedyrtgejxikees.supabase.co"
+VITE_SSO_URL="https://sso-api.hariprasath.workers.dev/"
 SUPABASE_URL="https://hweljtkqictqpwxbuwre.supabase.co"
 
 
