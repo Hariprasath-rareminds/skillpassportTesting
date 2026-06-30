@@ -1,0 +1,89 @@
+# Wrangler configuration for Cloudflare Pages Functions
+# Production vars are configured in Cloudflare dashboard.
+# For local dev: wrangler pages dev ./dist
+
+name = "skill-passport-portal"
+compatibility_date = "2026-06-08"
+compatibility_flags = ["nodejs_compat"]
+
+# ============================================================================
+# DURABLE OBJECT BINDINGS
+# ============================================================================
+
+[[durable_objects.bindings]]
+name = "REALTIME_HUB"
+class_name = "RealtimeHub"
+script_name = "realtime-worker"
+
+# ============================================================================
+# SERVICE BINDINGS
+# ============================================================================
+
+[[services]]
+binding = "PAYMENT_WORKER"
+service = "razorpay-api"
+entrypoint = "PaymentService"
+
+[[services]]
+binding = "SSO_SERVICE"
+service = "sso-api"
+entrypoint = "SsoWorker"
+
+
+
+[[queues.producers]]
+binding = "REALTIME_EVENTS_QUEUE"
+queue = "realtime-events-queue"
+
+[[queues.producers]]
+binding = "SSO_REVERSE_SYNC_QUEUE"
+queue = "sso-reverse-sync-queue"
+
+[[services]]
+binding = "EMAIL_SERVICE"
+service = "shared-email-api"
+entrypoint = "EmailService"
+
+# ============================================================================
+# VARIABLES
+# ============================================================================
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+ENVIRONMENT = "production"
+REALTIME_PARTITIONS = "10"
+EMAIL_WORKER_URL="https://shared-email-api.hariprasath.workers.dev/"
+VITE_SUPABASE_URL="https://hweljtkqictqpwxbuwre.supabase.co"
+VITE_SSO_URL="https://immjnkedyrtgejxikees.supabase.co"
+SUPABASE_URL="https://hweljtkqictqpwxbuwre.supabase.co"
+
+
+# ============================================================================
+# SECRETS (DO NOT COMMIT VALUES)
+# ============================================================================
+# For local development: Add these to .dev.vars file (gitignored)
+# For production: Set using `wrangler secret put <KEY_NAME>` or dashboard
+#
+# Required secrets:
+# - SUPABASE_ANON_KEY
+# - SUPABASE_SERVICE_ROLE_KEY
+# - CLOUDFLARE_R2_SECRET_ACCESS_KEY
+# - EMAIL_API_KEY
+# - SIGNING_SECRET (for media access tokens)
+#
+# Required plain vars (set via dashboard):
+# - CLOUDFLARE_R2_ACCESS_KEY_ID
+# - CLOUDFLARE_ACCOUNT_ID
+#
+# Optional secrets (set only if using the feature):
+# - OPENROUTER_API_KEY (AI features)
+# - CLAUDE_API_KEY (AI features)
+# - DEEPGRAM_API_KEY (audio transcription)
+# - GROQ_API_KEY (audio transcription, fallback)
+# - SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (direct SMTP email)
+# - ADMIN_EMAIL (admin notification recipient)
+# - APP_URL (public app base URL for email links)
+# - FROM_EMAIL, FROM_NAME (default sender identity)

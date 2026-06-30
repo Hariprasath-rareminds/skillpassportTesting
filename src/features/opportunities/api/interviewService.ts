@@ -1,0 +1,343 @@
+import userApiService from '@/entities/user/api/userApiService';
+import { getLogger } from '@/shared/config/logging';
+import { apiPost } from '@/shared/api/apiClient';
+
+const logger = getLogger('interviewService');
+
+// ==================== INTERVIEW CRUD OPERATIONS ====================
+
+/**
+ * Get all interviews
+ */
+export const getInterviews = async () => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-interviews' });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interviews || [], error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Get a single interview by ID
+ */
+export const getInterviewById = async (interviewId: string) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-interview-by-id', id: interviewId });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interview || null, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Get interviews for a specific learner
+ */
+export const getInterviewsForLearner = async (learnerId: string) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-interviews-for-learner', learner_id: learnerId });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interviews || [], error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Get upcoming interviews
+ */
+export const getUpcomingInterviews = async () => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-upcoming-interviews' });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interviews || [], error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Get pending scorecards
+ */
+export const getPendingScorecards = async () => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-pending-scorecards' });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.scorecards || [], error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Create a new interview
+ */
+export const createInterview = async (interviewData: {
+  id: string;
+  learner_id?: string;
+  candidate_name: string;
+  candidate_email?: string;
+  candidate_phone?: string;
+  job_title: string;
+  interviewer: string;
+  interviewer_email?: string;
+  date: string;
+  duration?: number;
+  status?: string;
+  type: string;
+  meeting_type?: string;
+  meeting_link?: string;
+  meeting_notes?: string;
+  created_by?: string;
+}) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'create-interview', interview: interviewData });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interview || null, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Update an interview
+ */
+export const updateInterview = async (
+  interviewId: string,
+  updates: Partial<{
+    candidate_name: string;
+    candidate_email: string;
+    candidate_phone: string;
+    job_title: string;
+    interviewer: string;
+    interviewer_email: string;
+    date: string;
+    duration: number;
+    status: string;
+    type: string;
+    meeting_type: string;
+    meeting_link: string;
+    meeting_notes: string;
+    reminders_sent: number;
+    completed_date: string;
+    scorecard: any;
+  }>
+) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'update-interview', id: interviewId, ...updates });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interview || null, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Delete an interview
+ */
+export const deleteInterview = async (interviewId: string) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'delete-interview', id: interviewId });
+    if (response?.error) return { error: response.error };
+    return { error: null };
+  } catch (error) {
+    return { error };
+  }
+};
+
+/**
+ * Update interview status
+ */
+export const updateInterviewStatus = async (
+  interviewId: string,
+  status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'pending'
+) => {
+  try {
+    const updates: any = { status };
+
+    // If completing, set completed_date
+    if (status === 'completed') {
+      updates.completed_date = new Date().toISOString();
+    }
+
+    const response: any = await apiPost('/opportunities', { action: 'update-interview', id: interviewId, ...updates });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interview || null, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+/**
+ * Update interview scorecard
+ */
+export const updateScorecard = async (
+  interviewId: string,
+  scorecard: {
+    technical_skills?: number;
+    communication?: number;
+    problem_solving?: number;
+    cultural_fit?: number;
+    overall_rating?: number;
+    notes?: string;
+    recommendation?: 'proceed' | 'maybe' | 'reject';
+  }
+) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'update-scorecard', id: interviewId, scorecard });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.interview || null, error: null };
+  } catch (error) {
+    logger.error('Failed to update scorecard', error as Error);
+    return { data: null, error };
+  }
+};
+
+// ==================== INTERVIEW REMINDER OPERATIONS ====================
+
+/**
+ * Log interview reminder
+ */
+export const logInterviewReminder = async (reminderData: {
+  interview_id: string;
+  sent_to: string;
+  reminder_type: 'interview_reminder' | 'follow_up' | 'scorecard_reminder';
+  status?: 'sent' | 'delivered' | 'failed';
+}) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'log-interview-reminder', reminder: reminderData });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.reminder || null, error: null };
+  } catch (error) {
+    logger.error('Failed to log reminder', error as Error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Get reminder history for an interview
+ */
+export const getReminderHistory = async (interviewId: string) => {
+  try {
+    const response: any = await apiPost('/opportunities', { action: 'get-reminder-history', interview_id: interviewId });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.reminders || [], error: null };
+  } catch (error) {
+    logger.error('Failed to fetch reminder history', error as Error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Send interview reminder (increment count and log)
+ */
+export const sendInterviewReminder = async (
+  interviewId: string,
+  currentReminderCount: number,
+  recipientInfo: string
+) => {
+  try {
+    // Update reminders count
+    const response: any = await apiPost('/opportunities', { action: 'send-interview-reminder', id: interviewId, reminders_sent: currentReminderCount, sent_to: recipientInfo });
+    if (response?.error) return { data: null, error: response.error };
+    return { data: response?.data?.reminder || null, error: null };
+  } catch (error) {
+    logger.error('Failed to send reminder', error as Error);
+    return { data: null, error };
+  }
+};
+
+/**
+ * Send interview reminder via Edge Function
+ */
+export const sendReminder = async (interviewId: string, recipientEmail?: string, recipientName?: string) => {
+  try {
+    // Get interview details if email/name not provided
+    let email = recipientEmail;
+    let name = recipientName;
+
+    if (!email || !name) {
+      const { data: interview, error } = await getInterviewById(interviewId);
+      if (error || !interview) {
+        return { data: null, error: 'Interview not found' };
+      }
+      email = email || interview.candidate_email;
+      name = name || interview.candidate_name;
+    }
+
+    if (!email || !name) {
+      return { data: null, error: 'Recipient email and name are required' };
+    }
+
+    // Call the Cloudflare Worker via userApiService
+
+    try {
+      const data = await userApiService.sendInterviewReminder({
+        interviewId,
+        recipientEmail: email,
+        recipientName: name
+      });
+
+      return { data, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  } catch (error) {
+    return { data: null, error };
+  }
+};
+
+// ==================== ANALYTICS & STATISTICS ====================
+
+/**
+ * Get interview statistics
+ */
+export const getInterviewStatistics = async () => {
+  try {
+    const { data: allInterviews, error } = await getInterviews();
+
+    if (error) throw error;
+
+    const now = new Date();
+    const upcoming = allInterviews?.filter(
+      i => new Date(i.date) > now && i.status !== 'completed' && i.status !== 'cancelled'
+    ) || [];
+
+    const completed = allInterviews?.filter(i => i.status === 'completed') || [];
+
+    const pendingScorecards = completed.filter(
+      i => !i.scorecard || !i.scorecard.overall_rating
+    );
+
+    const scoredInterviews = completed.filter(
+      i => i.scorecard && i.scorecard.overall_rating
+    );
+
+    const avgRating = scoredInterviews.length > 0
+      ? scoredInterviews.reduce((sum, i) => sum + i.scorecard.overall_rating, 0) / scoredInterviews.length
+      : 0;
+
+    return {
+      data: {
+        total: allInterviews?.length || 0,
+        upcoming: upcoming.length,
+        completed: completed.length,
+        pendingScorecards: pendingScorecards.length,
+        avgRating: avgRating.toFixed(2),
+        byStatus: {
+          scheduled: allInterviews?.filter(i => i.status === 'scheduled').length || 0,
+          confirmed: allInterviews?.filter(i => i.status === 'confirmed').length || 0,
+          completed: completed.length,
+          cancelled: allInterviews?.filter(i => i.status === 'cancelled').length || 0,
+          pending: allInterviews?.filter(i => i.status === 'pending').length || 0
+        }
+      },
+      error: null
+    };
+  } catch (error) {
+    logger.error('Failed to get interview statistics', error as Error);
+    return { data: null, error };
+  }
+};

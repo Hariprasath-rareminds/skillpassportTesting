@@ -1,0 +1,259 @@
+/**
+ * Resume and Find Session Handlers
+ * 
+ * Handles GET /resume/:sessionId and GET /find-in-progress/:learnerId endpoints
+ * Manages session resumption and discovery
+ */
+
+import type { PagesFunction } from '../../../lib/types';
+import { apiSuccess, apiError } from '../../../lib/response';
+import { createSupabaseAdminClient } from '../../../lib/supabase';
+import type { 
+  TestSession, 
+  Question,
+  GradeLevel,
+  DifficultyLevel
+} from '../types';
+import { ALL_SUBTAGS } from '../types';
+import { dbSessionToTestSession, dbResponseToResponse } from '../utils/converters';
+import { fetchAdaptiveQuestion, extractGradeNumber } from '../utils/question-bank';
+
+/**
+ * Result of resuming a test
+ */
+export interface ResumeTestResult {
+  session: TestSession;
+  currentQuestion: Question | null;
+  isTestComplete: boolean;
+}
+
+/**
+ * Resumes an existing test session
+ * 
+ * Requirements: 7.3
+ * - Loads existing session from database
+ * - Restores state and continues from last position
+ * - Returns session, current question, and completion status
+ */
+export const resumeHandler: PagesFunction = async (context) => {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const pathParts = url.pathname.split('/');
+  const sessionId = pathParts[pathParts.length - 1];
+
+  if (!sessionId) {
+    return apiError(400, 'VALIDATION_ERROR', 'Session ID is required', request);
+  }
+
+  try {
+    console.log('🔄 [ResumeHandler] resumeTest called:', { sessionId });
+
+    const supabase = createSupabaseAdminClient(env);
+
+    // Fetch session from database
+    const { data: sessionData, error: sessionError } = await supabase
+      .from('adaptive_aptitude_sessions')
+      .select('*')
+      .eq('id', sessionId)
+      .single();
+
+    if (sessionError || !sessionData) {
+      console.error('❌ [ResumeHandler] Failed to fetch session:', sessionError);
+      return apiError(404, 'NOT_FOUND', 'Session not found', request);
+    }
+
+    // Check if session is abandoned
+    if (sessionData.status === 'abandoned') {
+      console.error('❌ [ResumeHandler] Cannot resume abandoned session');
+      return apiError(400, 'VALIDATION_ERROR', 'Cannot resume an abandoned session', request);
+    }
+
+    console.log('📊 [ResumeHandler] Session status:', sessionData.status);
+
+    // Fetch all responses for the session
+    const { data: responsesData, error: responsesError } = await supabase
+      .from('adaptive_aptitude_responses')
+      .select('*')
+      .eq('session_id', sessionId)
+      .order('sequence_number', { ascending: true });
+
+    if (responsesError) {
+      console.error('❌ [ResumeHandler] Failed to fetch responses:', responsesError);
+      throw new Error(`Failed to fetch responses: ${responsesError.message}`);
+    }
+
+    const responses = (responsesData || []).map(dbResponseToResponse);
+    const currentPhaseQuestions = sessionData.current_phase_questions as Question[];
+
+    console.log('📋 [ResumeHandler] Loaded data:', {
+      responsesCount: responses.length,
+      phaseQuestionsCount: currentPhaseQuestions.length,
+    });
+
+    const session = dbSessionToTestSession(
+      sessionData,
+      responses,
+      currentPhaseQuestions
+    );
+
+    // Check if test is complete
+    if (sessionData.status === 'completed') {
+      console.log('✅ [ResumeHandler] Test is completed');
+      
+      // Fetch results if available
+      await supabase
+        .from('adaptive_aptitude_results')
+        .select('*')
+        .eq('session_id', sessionId)
+        .single();
+
+      const result: ResumeTestResult = {
+        session,
+        currentQuestion: null,
+        isTestComplete: true,
+      };
+
+      return apiSuccess(result, request);
+    }
+
+    // Get current question
+    const currentQuestionIndex = sessionData.current_question_index as number;
+    let currentQuestion: Question | null = null;
+
+    if (currentQuestionIndex < currentPhaseQuestions.length) {
+      currentQuestion = currentPhaseQuestions[currentQuestionIndex];
+      console.log('📝 [ResumeHandler] Current question:', {
+        index: currentQuestionIndex,
+        questionId: currentQuestion.id,
+      });
+    } else if (sessionData.current_phase === 'adaptive_core' && currentPhaseQuestions.length === 0) {
+      // Special case: adaptive_core with empty questions array - fetch first question
+      console.log('🔄 [ResumeHandler] Adaptive core with no questions - fetching first question...');
+      
+      // Extract specific grade from learner_course if available
+      const specificGrade = extractGradeNumber(sessionData.learner_course ?? '');
+      console.log('🎯 [ResumeHandler] Using specific grade:', specificGrade || 'fallback to range');
+      
+      // Get all previously answered question IDs
+      const { data: allResponses } = await supabase
+        .from('adaptive_aptitude_responses')
+        .select('question_id')
+        .eq('session_id', sessionId);
+      
+      const excludeIds = (allResponses || []).map(r => r.question_id);
+      
+      // Select a random subtag
+      const selectedSubtag = ALL_SUBTAGS[Math.floor(Math.random() * ALL_SUBTAGS.length)];
+      
+      // Fetch question from database
+      currentQuestion = await fetchAdaptiveQuestion(
+        supabase,
+        sessionData.grade_level as GradeLevel,
+        sessionData.current_difficulty as DifficultyLevel,
+        selectedSubtag,
+        excludeIds,
+        specificGrade || undefined
+      );
+      
+      if (currentQuestion) {
+        // Add to session's current_phase_questions
+        const updatedQuestions = [currentQuestion];
+        await supabase
+          .from('adaptive_aptitude_sessions')
+          .update({ current_phase_questions: updatedQuestions })
+          .eq('id', sessionId);
+        
+        console.log('✅ [ResumeHandler] Fetched first adaptive question:', currentQuestion.id);
+        
+        // Update session object
+        session.currentPhaseQuestions = updatedQuestions;
+      } else {
+        console.error('❌ [ResumeHandler] Failed to fetch adaptive question');
+      }
+    } else {
+      console.log('⚠️ [ResumeHandler] No current question available (may need phase transition)');
+    }
+
+    const result: ResumeTestResult = {
+      session,
+      currentQuestion,
+      isTestComplete: false,
+    };
+
+    return apiSuccess(result, request);
+
+  } catch (error) {
+    console.error('❌ [ResumeHandler] Error:', error);
+    return apiError(500, 'INTERNAL_ERROR', 'Failed to resume test', request);
+  }
+};
+
+/**
+ * Finds an in-progress session for a learner
+ * 
+ * Requirements: Session discovery
+ * - Queries for in-progress sessions for learner
+ * - Optional grade level filter
+ * - Returns most recent in-progress session or null
+ */
+export const findInProgressHandler: PagesFunction = async (context) => {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const pathParts = url.pathname.split('/');
+  const learnerId = pathParts[pathParts.length - 1];
+
+  if (!learnerId) {
+    return apiError(400, 'VALIDATION_ERROR', 'Learner ID is required', request);
+  }
+
+  // Get optional gradeLevel query parameter
+  const gradeLevel = url.searchParams.get('gradeLevel') as GradeLevel | null;
+
+  try {
+    console.log('🔍 [FindInProgressHandler] findInProgressSession called:', { 
+      learnerId, 
+      gradeLevel 
+    });
+
+    const supabase = createSupabaseAdminClient(env);
+
+    let query = supabase
+      .from('adaptive_aptitude_sessions')
+      .select('*')
+      .eq('learner_id', learnerId)
+      .eq('status', 'in_progress')
+      .order('started_at', { ascending: false })
+      .limit(1);
+
+    if (gradeLevel) {
+      query = query.eq('grade_level', gradeLevel);
+    }
+
+    const { data, error } = await query.single();
+
+    if (error || !data) {
+      console.log('📭 [FindInProgressHandler] No in-progress session found');
+      return apiSuccess({ session: null }, request);
+    }
+
+    console.log('✅ [FindInProgressHandler] Found in-progress session:', data.id);
+
+    // Fetch responses
+    const { data: responsesData } = await supabase
+      .from('adaptive_aptitude_responses')
+      .select('*')
+      .eq('session_id', data.id)
+      .order('sequence_number', { ascending: true });
+
+    const responses = (responsesData || []).map(dbResponseToResponse);
+    const currentPhaseQuestions = data.current_phase_questions as Question[];
+
+    const session = dbSessionToTestSession(data, responses, currentPhaseQuestions);
+
+    return apiSuccess({ session }, request);
+
+  } catch (error) {
+    console.error('❌ [FindInProgressHandler] Error:', error);
+    return apiError(500, 'INTERNAL_ERROR', 'Failed to find in-progress session', request);
+  }
+};

@@ -1,0 +1,242 @@
+/**
+ * AI Video Summarizer Handler
+ * 
+ * Transcribes and summarizes videos with background processing:
+ * - Transcription with Deepgram (primary) and Groq (fallback)
+ * - AI-generated summary, key points, chapters, topics
+ * - Notable quotes extraction
+ * - Quiz questions and flashcards generation
+ * - SRT/VTT subtitle generation
+ * - Caching and status polling
+ * 
+ * Requirements: 7.7, 7.8
+ */
+
+import type { AuthenticatedContext } from '@rareminds-eym/auth-core';
+import { createSupabaseAdminClient } from '../../../lib/supabase';
+import { apiSuccess, apiError } from '../../../lib/response';
+import { transcribeVideo } from '../utils/transcription';
+import { 
+  generateVideoSummary, 
+  extractNotableQuotes, 
+  generateQuizQuestions, 
+  generateFlashcards 
+} from '../utils/video-processing';
+import { generateSRT, generateVTT } from '../utils/subtitle-generation';
+
+interface VideoSummarizerRequestBody {
+  videoUrl?: string;
+  lessonId?: string;
+  courseId?: string;
+  language?: string;
+  enableQuiz?: boolean;
+  enableFlashcards?: boolean;
+}
+
+/**
+ * POST /api/course/ai-video-summarizer
+ * 
+ * Submit a video for transcription and summarization
+ * 
+ * Request body:
+ * - videoUrl: string (required) - URL of the video to process
+ * - lessonId: string (optional) - Associated lesson ID
+ * - courseId: string (optional) - Associated course ID
+ * - language: string (optional, default: 'en') - Language code
+ * - enableQuiz: boolean (optional, default: true) - Generate quiz questions
+ * - enableFlashcards: boolean (optional, default: true) - Generate flashcards
+ * 
+ * Response (202 Accepted):
+ * - id: string - Processing record ID
+ * - video_url: string
+ * - processing_status: 'processing'
+ * - message: string
+ * 
+ * Response (200 OK - Cached):
+ * - Full video summary data
+ */
+export const onRequestPost = async (context: AuthenticatedContext) => {
+  const { request, env, waitUntil } = context;
+  try {
+
+    // Parse request body
+    let body: VideoSummarizerRequestBody;
+    try {
+      body = await request.json() as VideoSummarizerRequestBody;
+    } catch (error) {
+      return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON in request body', request);
+    }
+
+    const { 
+      videoUrl, 
+      lessonId, 
+      courseId, 
+      language = 'en',
+      enableQuiz = true,
+      enableFlashcards = true 
+    } = body;
+
+    // Validate required fields
+    if (!videoUrl) {
+      return apiError(400, 'VALIDATION_ERROR', 'Video URL is required', request);
+    }
+
+    // Create Supabase admin client for database operations
+    const supabase = createSupabaseAdminClient(env);
+
+    // Check cache for existing completed summary
+    const { data: existing } = await supabase
+      .from('video_summaries')
+      .select('*')
+      .eq('video_url', videoUrl)
+      .eq('processing_status', 'completed')
+      .maybeSingle();
+
+    if (existing) {
+      return apiSuccess(existing, request);
+    }
+
+    // Check if already processing
+    const { data: inProgress } = await supabase
+      .from('video_summaries')
+      .select('*')
+      .eq('video_url', videoUrl)
+      .eq('processing_status', 'processing')
+      .maybeSingle();
+
+    if (inProgress) {
+      return apiSuccess(
+        { 
+          ...inProgress, 
+          message: 'Video is being processed. Poll for status updates.' 
+        }, 
+        request,
+        202
+      );
+    }
+
+    // Create processing record
+    const { data: record, error: insertError } = await supabase
+      .from('video_summaries')
+      .insert({
+        video_url: videoUrl,
+        lesson_id: lessonId || null,
+        course_id: courseId || null,
+        language,
+        processing_status: 'processing'
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('Failed to create processing record:', insertError);
+      return apiError(500, 'INTERNAL_ERROR', `Failed to create record: ${insertError.message}`, request);
+    }
+
+    const recordId = record.id;
+
+    // Start background processing
+    waitUntil((async () => {
+      try {
+        console.log(`Starting video processing for record ${recordId}`);
+
+        // Step 1: Transcribe video
+        const { 
+          transcript, 
+          segments, 
+          duration, 
+          sentimentData,
+          speakers,
+          deepgramSummary 
+        } = await transcribeVideo(env as unknown as Record<string, any>, videoUrl, language);
+
+        console.log(`Transcription complete: ${segments.length} segments, ${duration}s duration`);
+
+        // Step 2: Generate AI summary first
+        const summaryResult = await generateVideoSummary(env as unknown as Record<string, any>, transcript, segments);
+        const { summary, keyPoints, chapters, topics } = summaryResult;
+
+        console.log(`AI summary complete: ${keyPoints.length} key points, ${chapters.length} chapters`);
+
+        // Step 3: Generate quiz and flashcards using the summary data
+        const [notableQuotes, quizQuestions, flashcards] = await Promise.all([
+          extractNotableQuotes(env as unknown as Record<string, any>, segments),
+          enableQuiz 
+            ? generateQuizQuestions(env as unknown as Record<string, any>, transcript, summary, keyPoints).catch(err => { console.error('Quiz generation failed:', err); return []; })
+            : Promise.resolve([]),
+          enableFlashcards 
+            ? generateFlashcards(env as unknown as Record<string, any>, transcript, keyPoints, topics).catch(err => { console.error('Flashcards generation failed:', err); return []; })
+            : Promise.resolve([])
+        ]);
+
+        console.log(`Quiz and flashcards complete: ${quizQuestions.length} questions, ${flashcards.length} cards`);
+
+        // Step 3: Generate subtitle formats
+        const srtContent = generateSRT(segments);
+        const vttContent = generateVTT(segments);
+
+        // Step 4: Save all results to database
+        const { error: updateError } = await supabase
+          .from('video_summaries')
+          .update({
+            transcript,
+            transcript_segments: segments,
+            summary,
+            key_points: keyPoints,
+            chapters,
+            topics,
+            duration_seconds: duration,
+            sentiment_data: sentimentData,
+            speakers,
+            deepgram_summary: deepgramSummary,
+            notable_quotes: notableQuotes,
+            quiz_questions: quizQuestions,
+            flashcards,
+            srt_content: srtContent,
+            vtt_content: vttContent,
+            processing_status: 'completed',
+            processed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', recordId);
+
+        if (updateError) {
+          console.error('Failed to save results:', updateError);
+          throw updateError;
+        }
+
+        console.log(`Video processing complete for record ${recordId}`);
+
+      } catch (processingError) {
+        const errorMessage = (processingError as Error).message;
+        console.error(`Video processing failed for record ${recordId}:`, errorMessage);
+        
+        // Update record with error status
+        await supabase
+          .from('video_summaries')
+          .update({
+            processing_status: 'failed',
+            error_message: errorMessage,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', recordId);
+      }
+    })());
+
+    // Return immediately with 202 Accepted
+    return apiSuccess(
+      {
+        id: recordId,
+        video_url: videoUrl,
+        processing_status: 'processing',
+        message: 'Video processing started. Poll for status updates.'
+      },
+      request,
+      202
+    );
+
+  } catch (error) {
+    console.error('AI video summarizer error:', error);
+    return apiError(500, 'INTERNAL_ERROR', 'Internal server error', request);
+  }
+};

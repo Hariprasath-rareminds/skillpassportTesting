@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- GTM is now initialized programmatically via react-gtm-module in main.tsx -->
+    <link rel="icon" type="image/webp" href="/RMLogo.webp" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rareminds - Skillpassport</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Comprehensive educational management platform with AI-powered career guidance, learner tracking, recruitment pipeline, and course marketplace for K-12 schools, colleges, and universities." />
+    <meta name="keywords" content="educational management system, AI career guidance, learner management, recruitment platform, course marketplace, attendance tracking, career assessment, job matching" />
+    <meta name="author" content="Rareminds - Skill Passport" />
+    <meta name="robots" content="index, follow" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://skillpassport.rareminds.in/" />
+    <meta property="og:title" content="Skill Ecosystem - Educational Management & Career Development" />
+    <meta property="og:description" content="Integrated platform for academic management, AI-powered career guidance, and recruitment connecting learners, educators, and employers." />
+    <meta property="og:image" content="https://skillpassport.rareminds.in/og-image.jpg" />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://skillpassport.rareminds.in/" />
+    <meta property="twitter:title" content="Skill Ecosystem - Educational Management & Career Development" />
+    <meta property="twitter:description" content="Integrated platform for academic management, AI-powered career guidance, and recruitment connecting learners, educators, and employers." />
+    <meta property="twitter:image" content="https://skillpassport.rareminds.in/twitter-image.jpg" />
+    
+    <!-- AI Discovery -->
+    <link rel="ai-plugin" href="/.well-known/ai-plugin.json" />
+    <meta name="ai:product" content="Skill Ecosystem" />
+    <meta name="ai:category" content="Educational Technology, Career Development" />
+    <meta name="ai:capabilities" content="academic management, AI career assessment, job matching, recruitment pipeline, course marketplace, attendance tracking, timetable management" />
+    
+    <!-- Structured Data for Search Engines -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Skill Ecosystem",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Web",
+      "offers": {
+        "@type": "Offer",
+        "price": "50",
+        "priceCurrency": "INR",
+        "priceSpecification": {
+          "@type": "UnitPriceSpecification",
+          "price": "50",
+          "priceCurrency": "INR",
+          "unitText": "per learner per year"
+        }
+      },
+      "aggregateRating": {
+        "@type": "AggregateRating",
+        "ratingValue": "4.7",
+        "ratingCount": "850"
+      },
+      "description": "Comprehensive educational management platform with AI-powered career guidance, learner tracking, recruitment pipeline, and course marketplace.",
+      "featureList": [
+        "Academic Management",
+        "AI Career Assessment",
+        "Job Matching",
+        "Recruitment Pipeline",
+        "Course Marketplace",
+        "Attendance Tracking",
+        "Timetable Management",
+        "Analytics Dashboard"
+      ]
+    }
+    </script>
+    
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://skillpassport.rareminds.in/" />
+    
+    <style>
+      /* Hide Zoho widget on learner pages */
+      body.hide-zoho-widget #zsiq_float,
+      body.hide-zoho-widget .zsiq_floatmain,
+      body.hide-zoho-widget .zsiq_float,
+      body.hide-zoho-widget div[id^="siqiframe"],
+      body.hide-zoho-widget div[id*="zsalesiq"],
+      body.hide-zoho-widget iframe[id*="siq"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- GTM noscript fallback is now handled by react-gtm-module -->
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+
+    <!-- Zoho SalesIQ Widget - Chat window starts minimized, opens only on click -->
+    <script>
+      (function() {
+        // Function to check if on home page
+        function isHomePage() {
+          const path = window.location.pathname;
+          return path === '/' || path === '';
+        }
+        
+        // Function to update widget visibility
+        function updateWidgetVisibility() {
+          if (window.$zoho && window.$zoho.salesiq && window.$zoho.salesiq.floatwindow) {
+            if (isHomePage()) {
+              document.body.classList.remove('hide-zoho-widget');
+            } else {
+              $zoho.salesiq.floatwindow.visible('hide');
+              document.body.classList.add('hide-zoho-widget');
+            }
+          }
+        }
+        
+        // Load the widget
+        window.$zoho = window.$zoho || {};
+        $zoho.salesiq = $zoho.salesiq || {
+          widgetcode: "siq85740827d442fdfad727c23eb50d61276e1e478af9841b5169a99498fc35da01", 
+          values:{}, 
+          ready:function(){
+            console.log('Zoho CRM widget loaded');
+            // Prevent auto-opening and keep chat window minimized
+            if (window.$zoho && window.$zoho.salesiq) {
+              // Disable auto-popup
+              if ($zoho.salesiq.visitor) {
+                $zoho.salesiq.visitor.trigger('disable');
+              }
+              // Hide chat window
+              if ($zoho.salesiq.chatwindow) {
+                $zoho.salesiq.chatwindow.visible('hide');
+                $zoho.salesiq.chatwindow.minimize();
+              }
+              // Hide float button on non-home pages
+              if ($zoho.salesiq.floatwindow) {
+                $zoho.salesiq.floatwindow.visible(isHomePage() ? 'show' : 'hide');
+              }
+            }
+            // Initial visibility check
+            setTimeout(updateWidgetVisibility, 500);
+          }
+        };
+        
+        var script = document.createElement('script');
+        script.src = 'https://salesiq.zohopublic.in/widget?wc=siq85740827d442fdfad727c23eb50d61276e1e478af9841b5169a99498fc35da01';
+        script.id = 'zsiqscript';
+        script.defer = true;
+        document.head.appendChild(script);
+        
+        // Monitor route changes for SPA
+        let lastPath = window.location.pathname;
+        setInterval(function() {
+          if (lastPath !== window.location.pathname) {
+            lastPath = window.location.pathname;
+            updateWidgetVisibility();
+          }
+        }, 300);
+        
+        // Also listen to popstate for back/forward navigation
+        window.addEventListener('popstate', updateWidgetVisibility);
+      })();
+    </script>
+
+  </body>
+</html>

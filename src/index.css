@@ -1,0 +1,842 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tour Scroll Lock Styles */
+.tour-scroll-locked {
+  /* Additional styles for when scroll is locked during tours */
+  /* Scrollbar width compensation is handled dynamically in JavaScript */
+}
+
+@layer base { 
+  :root {
+    --gradient-color: #8350e8;
+    --sparkles-color: #8350e8;
+    
+    /* Shadcn/UI Design Tokens */
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 221.2 83.2% 53.3%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 221.2 83.2% 53.3%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --gradient-color: #8350e8;
+    --sparkles-color: #ffffff;
+    
+    /* Shadcn/UI Dark Mode Tokens */
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217.2 91.2% 59.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 224.3 76.3% 48%;
+  }
+}
+
+/* Base styles */
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f8fafc;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Blue themed scrollbar for course sections */
+.blue-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.blue-scrollbar::-webkit-scrollbar-track {
+  background: #dbeafe;
+  border-radius: 4px;
+}
+
+.blue-scrollbar::-webkit-scrollbar-thumb {
+  background: #60a5fa;
+  border-radius: 4px;
+}
+
+.blue-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3b82f6;
+}
+
+/* Firefox scrollbar support */
+.blue-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #60a5fa #dbeafe;
+}
+
+/* Hide scrollbar utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* Internet Explorer 10+ */
+  scrollbar-width: none;  /* Firefox */
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;  /* Safari and Chrome */
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar {
+  -ms-overflow-style: none;  /* Internet Explorer 10+ */
+  scrollbar-width: none;  /* Firefox */
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;  /* Safari and Chrome */
+}
+
+/* Mobile-friendly tap highlights */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Accessibility: Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Accessibility: Visible focus indicators for keyboard navigation */
+*:focus-visible {
+  outline: 2px solid #3B82F6;
+  outline-offset: 2px;
+}
+
+/* Enhanced focus indicators for interactive elements */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #3B82F6;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* Ensure minimum touch target size for mobile accessibility */
+@media (pointer: coarse) {
+  button,
+  a,
+  input[type="button"],
+  input[type="submit"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Animation for the pulsing effect */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Subtle pulse animation for floating button */
+@keyframes pulse-subtle {
+  0%, 100% {
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 0 rgba(99, 102, 241, 0.5);
+  }
+  50% {
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 10px rgba(99, 102, 241, 0);
+  }
+}
+
+/* Animation for the ping effect */
+@keyframes ping {
+  75%, 100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Fade In Animation for Case Studies */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Fade In with Slide Animation for Messages */
+@keyframes fadeInSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Custom animations for the orbital timeline */
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-ping {
+  animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Transitions */
+.transition-all {
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.duration-300 {
+  transition-duration: 300ms;
+}
+
+.duration-700 {
+  transition-duration: 700ms;
+}
+
+.duration-1000 {
+  transition-duration: 1000ms;
+}
+
+/* Backdrop blur */
+.backdrop-blur-lg {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.backdrop-blur-xl {
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Custom gradients */
+.bg-gradient-orbital {
+  background: linear-gradient(to bottom right, #6366f1, #3b82f6, #14b8a6);
+}
+
+/* Z-index utilities */
+.z-10 {
+  z-index: 10;
+}
+
+.z-50 {
+  z-index: 50;
+}
+
+/* Tour overlay customization - ensure overlay goes behind navbar but tooltip appears above */
+.__floater__open {
+  z-index: 45 !important;
+}
+
+.__floater__body {
+  z-index: 45 !important;
+}
+
+/* Joyride overlay should go behind navbar */
+.react-joyride__overlay {
+  z-index: 35 !important;
+}
+
+/* Joyride tooltip should appear above navbar */
+.react-joyride__tooltip {
+  z-index: 45 !important;
+}
+
+/* Joyride spotlight should go behind navbar */
+.react-joyride__spotlight {
+  z-index: 35 !important;
+}
+
+/* Responsive tour tooltip styles */
+@media (max-width: 640px) {
+  .react-joyride__tooltip {
+    max-width: 340px !important;
+    width: 90vw !important;
+    padding: 20px !important;
+    font-size: 13px !important;
+  }
+  
+  .react-joyride__tooltip h3 {
+    font-size: 16px !important;
+    margin-bottom: 10px !important;
+  }
+  
+  .react-joyride__tooltip p {
+    font-size: 13px !important;
+    margin-bottom: 16px !important;
+  }
+  
+  .react-joyride__tooltip button {
+    font-size: 13px !important;
+    padding: 10px 20px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .react-joyride__tooltip {
+    max-width: 300px !important;
+    width: 95vw !important;
+    padding: 16px !important;
+    font-size: 12px !important;
+  }
+  
+  .react-joyride__tooltip h3 {
+    font-size: 15px !important;
+    margin-bottom: 8px !important;
+  }
+  
+  .react-joyride__tooltip p {
+    font-size: 12px !important;
+    margin-bottom: 14px !important;
+  }
+  
+  .react-joyride__tooltip button {
+    font-size: 12px !important;
+    padding: 8px 16px !important;
+  }
+}
+
+/* Tour scroll lock styles - less aggressive approach */
+body.tour-scroll-locked {
+  /* Don't use position fixed or overflow hidden - let joyride handle scrolling */
+}
+
+/* Ensure tour elements can still scroll programmatically */
+.react-joyride__overlay,
+.react-joyride__tooltip,
+.__floater__ {
+  pointer-events: auto !important;
+}
+
+/* Allow smooth scrolling for tour elements */
+.react-joyride__overlay,
+.react-joyride__tooltip {
+  scroll-behavior: smooth !important;
+}
+
+/* Global scroll unlock on page load */
+body {
+  overflow: auto !important;
+  position: static !important;
+  top: auto !important;
+  width: auto !important;
+}
+
+/* Custom shadows */
+.shadow-orbital {
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+}
+
+/* Custom transforms */
+.scale-125 {
+  transform: scale(1.25);
+}
+
+.scale-150 {
+  transform: scale(1.5);
+}
+
+/* Custom opacity values */
+.opacity-70 {
+  opacity: 0.7;
+}
+
+.opacity-50 {
+  opacity: 0.5;
+}
+
+/* Custom border opacity */
+.border-white\/10 {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.border-white\/20 {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.border-white\/30 {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.border-white\/40 {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Custom background opacity */
+.bg-black\/90 {
+  background-color: rgba(0, 0, 0, 0.9);
+}
+
+.bg-white\/50 {
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.bg-white\/80 {
+  background-color: rgba(255, 255, 255, 0.8);
+}
+
+/* Custom text opacity */
+.text-white\/70 {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.text-white\/80 {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.scroll-stack-scroller {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: visible;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  will-change: scroll-position;
+}
+
+.scroll-stack-inner {
+  padding: 20vh 5rem 50rem;
+  min-height: 100vh;
+}
+
+.scroll-stack-card-wrapper {
+  position: relative;
+}
+
+.scroll-stack-card {
+  transform-origin: top center;
+  will-change: transform, filter;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  height: 20rem;
+  width: 100%;
+  margin: 30px 0;
+  padding: 3rem;
+  border-radius: 40px;
+  box-sizing: border-box;
+  /* Improve mobile performance */
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  position: relative;
+}
+
+.scroll-stack-end {
+  width: 100%;
+  height: 1px;
+}
+
+
+.tab-link {
+  position: relative;
+  color: #0a6aba;
+  transition: color 0.3s ease;
+}
+
+.tab-link::before {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 3px;
+  background-color: #0a6aba; /* blue color */
+  bottom: -4px;
+  left: 0;
+  transition: width 0.3s ease;
+  border-radius: 2px;
+}
+
+.tab-link:hover::before {
+  width: 100%;
+}
+
+/* Responsive typography scale */
+:root {
+  --fs-h1: clamp(2rem, 1.6rem + 2vw, 3rem);
+  --fs-h2: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --fs-h3: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  --fs-h4: clamp(1.125rem, 0.95rem + 0.8vw, 1.5rem);
+  --fs-body: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+}
+
+@layer base {
+  h1 {
+    @apply font-extrabold tracking-tight;
+    font-size: var(--fs-h1);
+    line-height: 1.1;
+  }
+  h2 {
+    @apply font-bold tracking-tight;
+    font-size: var(--fs-h2);
+    line-height: 1.2;
+  }
+  h3 {
+    @apply font-semibold;
+    font-size: var(--fs-h3);
+    line-height: 1.3;
+  }
+  h4 {
+    @apply font-semibold;
+    font-size: var(--fs-h4);
+    line-height: 1.35;
+  }
+  p {
+    font-size: var(--fs-body);
+    line-height: 1.7;
+  }
+}
+
+/* Animated signup button */
+.signup-button {
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 1000ms;
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.signup-button::before {
+  content: "";
+  position: absolute;
+  left: -50px;
+  top: 0;
+  width: 0;
+  height: 100%;
+  background-color: #ef4444;
+  transform: skewX(45deg);
+  z-index: -1;
+  transition: width 1000ms;
+}
+
+.signup-button:hover {
+  color: #ffffff !important;
+  transform: scale(1.05);
+  box-shadow: 4px 5px 17px -4px #ef4444;
+}
+
+.signup-button:hover::before {
+  width: 250%;
+}
+
+/* Optional typography helpers for special cases */
+.text-hero { font-size: clamp(2.25rem, 1.3rem + 3.2vw, 4rem); line-height: 1.05; }
+.text-subhero { font-size: clamp(1rem, 0.9rem + 0.8vw, 1.375rem); }
+.text-pill { font-size: clamp(0.875rem, 0.84rem + 0.2vw, 1rem); }
+.text-case-title { font-size: clamp(2rem, 1.2rem + 2.4vw, 3.5rem); line-height: 1.1; }
+.text-case-subtitle { font-size: clamp(1rem, 0.92rem + 0.7vw, 1.5rem); }
+/* Stat number sizing for mobile */
+.text-stat { font-size: clamp(2rem, 1.2rem + 3vw, 2.75rem); line-height: 1.1; }
+
+/* React Paginate Custom Styles */
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pagination li {
+  display: inline-block;
+}
+
+.pagination li a {
+  cursor: pointer;
+  user-select: none;
+}
+
+.pagination li.disabled a {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.pagination li.selected a {
+  pointer-events: none;
+}
+
+/* ==========================
+   Digital-Portfolio Scoped Styles
+   These styles are intentionally scoped under the
+   `.digital-portfolio` root so they only apply when
+   the digital-portfolio pages render inside a container
+   with that class (e.g. <div className="digital-portfolio">...)</>
+   ========================== */
+
+/* Background Ripple Effect Animation (scoped usage)
+   keyframes are global but used by elements inside .digital-portfolio */
+@keyframes cell-ripple {
+  0% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
+@layer components {
+  /* root container for digital-portfolio pages */
+  .digital-portfolio {
+    /* apply scroll behaviour and palette only inside this scope */
+    scroll-behavior: smooth;
+    @apply bg-gray-50 text-gray-900;
+  }
+
+  /* Passport 3D flip components (scoped) */
+  .digital-portfolio .passport-page {
+    perspective: 1000px;
+    transform-style: preserve-3d;
+  }
+  
+  .digital-portfolio .passport-flip {
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+  
+  .digital-portfolio .passport-flip.flipped {
+    transform: rotateY(180deg);
+  }
+  
+  .digital-portfolio .passport-front,
+  .digital-portfolio .passport-back {
+    backface-visibility: hidden;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .digital-portfolio .passport-back {
+    transform: rotateY(180deg);
+  }
+}
+
+@layer utilities {
+  /* Utilities scoped under the digital-portfolio container so they don't
+     clash with the rest of the app global utilities. Use as
+     .digital-portfolio .text-shadow on elements inside the portfolio. */
+  .digital-portfolio .text-shadow {
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+  }
+  
+  .digital-portfolio .glass-effect {
+    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* About Page Styles */
+.grain-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.03;
+  z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+.fade-in-up {
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.delay-200 {
+  animation-delay: 0.2s;
+  opacity: 0;
+  animation-fill-mode: forwards;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.btn-hover-lift {
+  transition: all 0.3s ease;
+}
+
+.btn-hover-lift:hover {
+  transform: translateY(-2px);
+}
+
+.card-hover {
+  transition: all 0.3s ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-4px);
+}
+
+.stats-card-bg {
+  position: relative;
+}
+
+.stats-card-bg::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+}
+
+.timeline-dot {
+  box-shadow: 0 0 0 8px rgba(234, 88, 12, 0.1);
+}
+
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Scroll animation utilities */
+@keyframes slideInFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Parallax effect for background elements */
+.parallax-bg {
+  will-change: transform;
+  transition: transform 0.5s ease-out;
+}
+
+/* Token Refresh Error Notification Animation */
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}

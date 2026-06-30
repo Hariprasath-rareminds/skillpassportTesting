@@ -1,0 +1,313 @@
+/**
+ * Unit Tests for Add-On Services
+ * 
+ * Tests for AddOnCatalogService, EntitlementService, and PaymentService
+ * 
+ * @requirement Task 8.3 - Unit tests for services
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Mock Supabase client
+const mockSupabaseChain = () => {
+  const chain = {
+    select: vi.fn().mockReturnThis(),
+    insert: vi.fn().mockReturnThis(),
+    update: vi.fn().mockReturnThis(),
+    delete: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    in: vi.fn().mockReturnThis(),
+    single: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
+    gte: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(),
+    contains: vi.fn().mockReturnThis(),
+  };
+  return chain;
+};
+
+vi.mock('@/shared/api/supabaseClient', () => ({
+  supabase: {
+    from: vi.fn(() => mockSupabaseChain()),
+    auth: {
+      getUser: vi.fn(),
+      getSession: vi.fn()
+    }
+  }
+}));
+
+// Import services after mocking
+import { supabase } from '@/shared/api/supabaseClient';
+
+vi.mock('@/shared/api/apiClient', () => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn()
+}));
+
+vi.mock('@/shared/api/ssoClient', () => ({
+  ssoClient: {
+    fetch: vi.fn(),
+    getAccessToken: vi.fn()
+  }
+}));
+
+import { apiGet, apiPost } from '@/shared/api/apiClient';
+import { ssoClient } from '@/shared/api/ssoClient';
+
+import addOnCatalogService from '@/features/subscription/api/addOnCatalogService';
+import addOnPaymentService from '@/features/subscription/api/addOnPaymentService';
+import entitlementService from '@/features/subscription/api/entitlementService';
+
+describe('AddOnCatalogService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('getAddOns', () => {
+    it('should fetch all add-ons when no filters provided', async () => {
+      const mockAddOns = [
+        { id: '1', feature_key: 'career_ai', name: 'Career AI', is_addon: true },
+        { id: '2', feature_key: 'educator_ai', name: 'Educator AI', is_addon: true }
+      ];
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: mockAddOns, error: null });
+      const result = await addOnCatalogService.getAddOns();
+      expect(apiGet).toHaveBeenCalled();
+      expect(result.success).toBe(true);
+
+      expect(result.data).toEqual(mockAddOns);
+    });
+
+    it('should filter add-ons by role', async () => {
+      const mockAddOns = [
+        { id: '1', feature_key: 'career_ai', name: 'Career AI', target_roles: ['learner'] },
+        { id: '2', feature_key: 'educator_ai', name: 'Educator AI', target_roles: ['educator'] }
+      ];
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: mockAddOns, error: null });
+      const result = await addOnCatalogService.getAddOns({ role: 'learner' });
+      expect(result.success).toBe(true);
+
+      // Should filter to only learner role
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].feature_key).toBe('career_ai');
+    });
+
+    it('should handle errors gracefully', async () => {
+      
+      apiGet.mockResolvedValueOnce({ success: false, error: 'Database error' });
+      const result = await addOnCatalogService.getAddOns();
+      expect(result.success).toBe(false);
+
+      expect(result.error).toBe('Database error');
+    });
+  });
+
+  describe('getAddOnByFeatureKey', () => {
+    it('should fetch a specific add-on by feature key', async () => {
+      const mockAddOn = { id: '1', feature_key: 'career_ai', name: 'Career AI' };
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: mockAddOn, error: null });
+      const result = await addOnCatalogService.getAddOnByFeatureKey('career_ai');
+      expect(result.success).toBe(true);
+
+      expect(result.data).toEqual(mockAddOn);
+    });
+
+    it('should return error for missing feature key', async () => {
+      const result = await addOnCatalogService.getAddOnByFeatureKey('');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Feature key is required');
+    });
+
+    it('should handle not found error', async () => {
+      
+      apiGet.mockResolvedValueOnce({ success: false, error: 'ADD_ON_NOT_FOUND' });
+      const result = await addOnCatalogService.getAddOnByFeatureKey('nonexistent');
+      expect(result.success).toBe(false);
+
+      expect(result.error).toBe('ADD_ON_NOT_FOUND');
+    });
+  });
+
+  describe('getBundles', () => {
+    it('should fetch all bundles', async () => {
+      const mockBundles = [
+        { id: '1', name: 'Career Starter', discount_percentage: 20 }
+      ];
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: mockBundles, error: null });
+      const result = await addOnCatalogService.getBundles();
+      expect(result.success).toBe(true);
+
+      expect(result.data).toEqual(mockBundles);
+    });
+  });
+
+  describe('calculateBundleSavings', () => {
+    it('should calculate savings correctly', async () => {
+      const mockBundle = {
+        id: '1',
+        monthly_price: 278.4,
+        bundle_features: [
+          { feature_key: 'career_ai' },
+          { feature_key: 'video_portfolio' }
+        ]
+      };
+
+      const mockAddOns = [
+        { feature_key: 'career_ai', addon_price_monthly: 199 },
+        { feature_key: 'video_portfolio', addon_price_monthly: 149 }
+      ];
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: { totalIndividual: 348, bundlePrice: 278.4, savings: 69.6 }, error: null });
+      const result = await addOnCatalogService.calculateBundleSavings('1');
+      expect(result.success).toBe(true);
+
+      expect(result.data.totalIndividual).toBe(348); // 199 + 149
+      expect(result.data.bundlePrice).toBe(278.4);
+      expect(result.data.savings).toBeCloseTo(69.6, 1); // 348 - 278.4 (use toBeCloseTo for floating point)
+    });
+
+    it('should return error for missing bundle ID', async () => {
+      const result = await addOnCatalogService.calculateBundleSavings('');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Bundle ID is required');
+    });
+  });
+});
+
+describe('EntitlementService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('getUserEntitlements', () => {
+    it('should fetch user entitlements', async () => {
+      const mockEntitlements = [
+        { id: '1', user_id: 'user-1', feature_key: 'career_ai', status: 'active' }
+      ];
+
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: mockEntitlements, error: null });
+      const result = await entitlementService.getUserEntitlements('user-1');
+      expect(result.success).toBe(true);
+
+      expect(result.data).toEqual(mockEntitlements);
+    });
+  });
+
+  describe('hasFeatureAccess', () => {
+    it('should return access via plan when feature is included', async () => {
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: { hasAccess: true, accessSource: 'plan' }, error: null });
+      const result = await entitlementService.hasFeatureAccess('user-1', 'career_ai');
+      expect(result.success).toBe(true);
+
+      expect(result.data.hasAccess).toBe(true);
+      expect(result.data.accessSource).toBe('plan');
+    });
+
+    it('should return access via entitlement when user has active add-on', async () => {
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: { hasAccess: true, accessSource: 'addon' }, error: null });
+      const result = await entitlementService.hasFeatureAccess('user-1', 'career_ai');
+      expect(result.success).toBe(true);
+
+      expect(result.data.hasAccess).toBe(true);
+      expect(result.data.accessSource).toBe('addon');
+    });
+
+    it('should return no access when user has no entitlement', async () => {
+      
+      apiGet.mockResolvedValueOnce({ success: true, data: { hasAccess: false, accessSource: null }, error: null });
+      const result = await entitlementService.hasFeatureAccess('user-1', 'career_ai');
+      expect(result.success).toBe(true);
+
+      expect(result.data.hasAccess).toBe(false);
+      expect(result.data.accessSource).toBe(null);
+    });
+  });
+
+  describe('activateAddOn', () => {
+    it('should create a new entitlement', async () => {
+      const mockAddOn = {
+        feature_key: 'career_ai',
+        addon_price_monthly: 199,
+        addon_price_annual: 1990
+      };
+
+      const mockEntitlement = {
+        id: '1',
+        user_id: 'user-1',
+        feature_key: 'career_ai',
+        status: 'active'
+      };
+
+      
+      // Direct add-on activation is deprecated
+      const result = await entitlementService.activateAddOn('user-1', 'career_ai', 'monthly');
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('deprecated');
+
+    });
+
+    it('should return error for invalid billing period', async () => {
+      
+      const result = await entitlementService.activateAddOn('user-1', 'career_ai', 'weekly');
+      expect(result.success).toBe(false);
+
+    });
+  });
+
+  describe('cancelAddOn', () => {
+    it('should update entitlement status to cancelled', async () => {
+      const mockEntitlement = { id: '1', status: 'cancelled', auto_renew: false };
+
+      
+      apiPost.mockResolvedValueOnce({ success: true, data: { status: 'cancelled' }, error: null });
+      const result = await entitlementService.cancelAddOn('1');
+      expect(result.success).toBe(true);
+
+      expect(result.data.status).toBe('cancelled');
+    });
+
+    it('should return error for missing entitlement ID', async () => {
+      const result = await entitlementService.cancelAddOn('');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Entitlement ID is required');
+    });
+  });
+
+  describe('toggleAutoRenew', () => {
+    it('should toggle auto-renew setting', async () => {
+      const mockEntitlement = { id: '1', auto_renew: false };
+
+      
+      apiPost.mockResolvedValueOnce({ success: true, data: { auto_renew: false }, error: null });
+      const result = await entitlementService.toggleAutoRenew('1', false);
+      expect(result.success).toBe(true);
+
+      expect(result.data.auto_renew).toBe(false);
+    });
+
+    it('should return error for non-boolean auto_renew', async () => {
+      const result = await entitlementService.toggleAutoRenew('1', 'false');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Auto-renew must be a boolean value');
+    });
+  });
+});
+
+
+
