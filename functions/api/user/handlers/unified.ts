@@ -264,7 +264,7 @@ async function createRoleSpecificRecord(
     case 'school_educator':
     case 'college_educator':
       // No record created - will be created when educator joins an organization
-      console.log(`Educator signup: ${role} - record will be created when joining organization`);
+       console.log(`Educator signup: ${role} - record will be created when joining organization`);
       break;
 
     case 'recruiter': {
