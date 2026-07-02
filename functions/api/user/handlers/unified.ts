@@ -240,6 +240,7 @@ async function createRoleSpecificRecord(
   body: UnifiedSignupRequest
 ): Promise<void> {
   const { role, phone, dateOfBirth } = body;
+  const optionalPhone = phone || null;
 
   switch (role) {
     case 'learner': {
@@ -247,7 +248,7 @@ async function createRoleSpecificRecord(
         user_id: userId,
         name: fullName,
         email,
-        contact_number: phone,
+        contact_number: optionalPhone,
         date_of_birth: dateOfBirth || null,
         approval_status: 'approved', // Auto-approve learners
       });
@@ -272,7 +273,7 @@ async function createRoleSpecificRecord(
         user_id: userId,
         name: fullName,
         email,
-        phone,
+        phone: optionalPhone,
         verificationstatus: 'pending',
         isactive: true,
       });

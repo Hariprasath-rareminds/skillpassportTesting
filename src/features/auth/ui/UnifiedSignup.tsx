@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowRight,
   Award,
-  CheckCircle,
   ChevronDown,
   Clock,
   Eye, EyeOff,
@@ -12,7 +11,7 @@ import {
   Share2,
   TrendingUp
 } from 'lucide-react';
-import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 // @ts-ignore - JS module without types
 import {
@@ -21,16 +20,12 @@ import {
   getTimeUntilFullRegOpens,
   isFullRegistrationOpen
 } from '@/shared/config/registrationConfig';
-// Import OTP functions directly from otpService (not from index which has stubs)
-import { sendOtp, verifyOtp as verifyOtpApi } from '@/features/auth/api/otpService';
 // @ts-ignore - JS module without types
 import { DatePicker } from '@/features/subscription';
 import { ssoClient } from '@/shared/api/ssoClient';
 import { PASSWORD_MIN } from '@/shared/constants';
-import { isLocalhost } from '@/shared/lib';
 import { trackSignup } from '@/shared/lib/analytics';
 import { useAuthStore } from '@/shared/model/authStore';
-import { OtpInput } from '@/shared/ui';
 import { AuthFetchError } from '@rareminds-eym/auth-client';
 // `UserRole` is canonically defined ONCE in the generated module (task 6.2).
 import type { UserRole } from '@/shared/types/generated/roles';
@@ -94,15 +89,9 @@ interface SignupState {
   preferredLanguage: string;
   referralCode: string;
   agreeToTerms: boolean;
-  otp: string;
-  otpSent: boolean;
-  otpVerified: boolean;
-  verificationId: string;
   showPassword: boolean;
   showConfirmPassword: boolean;
   loading: boolean;
-  sendingOtp: boolean;
-  verifyingOtp: boolean;
   error: string;
   roleDropdownOpen: boolean;
 }
@@ -294,9 +283,6 @@ const UnifiedSignup = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
-  // Check if running on localhost using utility function
-  const isDevEnvironment = isLocalhost();
-
   // Get plan context from location.state (if user selected a plan before signing up)
   const planFromState = (location.state as any)?.plan;
   const learnerTypeFromState = (location.state as any)?.learnerType || (location.state as any)?.studentType;
@@ -311,32 +297,16 @@ const UnifiedSignup = () => {
     firstName: '', lastName: '', dateOfBirth: '', email: invitationEmail || '', phone: '', countryCode: '+91',
     password: '', confirmPassword: '', selectedRole: null,
     country: 'IN', state: '', city: '', preferredLanguage: 'en', referralCode: '',
-    agreeToTerms: false, otp: '', otpSent: false, otpVerified: false, verificationId: '',
+    agreeToTerms: false,
     showPassword: false, showConfirmPassword: false,
-    loading: false, sendingOtp: false, verifyingOtp: false, error: '', roleDropdownOpen: false
+    loading: false, error: '', roleDropdownOpen: false
   });
 
   const [currentStep, setCurrentStep] = useState(1);
   const [states, setStates] = useState<any[]>([]);
   const [cities, setCities] = useState<any[]>([]);
-  const [countryCodeDropdownOpen, setCountryCodeDropdownOpen] = useState(false);
-  const countryCodeRef = useRef<HTMLDivElement>(null);
-  const verifyingOtpRef = useRef(false);
-  const stateRef = useRef(state);
-  stateRef.current = state;
   // Guard: signup_start fires only once per signup attempt
   const hasStartedFormRef = useRef(false);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (countryCodeRef.current && !countryCodeRef.current.contains(event.target as Node)) {
-        setCountryCodeDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // Clear persisted auth state when starting invitation signup
   // This prevents old user email from localStorage interfering with invitation email
@@ -410,111 +380,8 @@ const UnifiedSignup = () => {
 
     if (type === 'checkbox') processedValue = (e.target as HTMLInputElement).checked;
     if (name === 'phone') processedValue = value.replace(/\D/g, '').slice(0, 15);
-    // OTP length is 4 digits - verified with backend MessageCentral service
-    // Backend accepts 4-8 digits (MessageCentralService.ts:35-37), provider sends 4 digits
-    if (name === 'otp') processedValue = value.replace(/\D/g, '').slice(0, 4);
-
     setState(prev => ({ ...prev, [name]: processedValue, error: '' }));
   };
-
-  const handleSendOtp = useCallback(async () => {
-    const { phone, countryCode } = stateRef.current;
-
-    if (!phone || phone.length < 7 || phone.length > 15) {
-      setState(prev => ({ ...prev, error: 'Please enter a valid phone number (7-15 digits)' }));
-      return;
-    }
-
-    setState(prev => ({ ...prev, sendingOtp: true, error: '' }));
-
-    try {
-      // VERIFIED: countryCode parameter is supported throughout the stack
-      // - otpService.ts:175 - sendOtp(phone, countryCode = '+91')
-      // - functions/api/otp/handlers/send.ts:62 - accepts countryCode
-      // - email-worker client:7 - SendOtpRequest includes countryCode
-      // - MessageCentralService.ts:197 - sendOTP(mobileNumber, countryCode)
-      const result = await sendOtp(phone, countryCode);
-
-      if (result.success && result.data?.verificationId) {
-        setState(prev => ({
-          ...prev,
-          otpSent: true,
-          sendingOtp: false,
-          verificationId: result.data?.verificationId || ''
-        }));
-      } else {
-        setState(prev => ({
-          ...prev,
-          error: result.error || 'Failed to send OTP',
-          sendingOtp: false
-        }));
-      }
-    } catch {
-      setState(prev => ({
-        ...prev,
-        error: 'Failed to send OTP. Please try again.',
-        sendingOtp: false
-      }));
-    }
-  }, []);
-
-  const handleVerifyOtp = useCallback(async (otpValue?: string) => {
-    const { otp, verificationId, phone, countryCode } = stateRef.current;
-
-    // Use the passed OTP value if provided (from auto-verification), otherwise use state
-    // ?? not || to handle '0' correctly; otpValue from onComplete is always authoritative
-    const otpToVerify = otpValue ?? otp;
-
-    // VERIFIED: Backend accepts 4-digit OTPs via MessageCentral service
-    // - otpService.ts:13 - OTP_DIGIT_LENGTH = 4
-    // - MessageCentralService.ts:35-37 - MIN_LENGTH: 4, MAX_LENGTH: 8
-    // - MessageCentral provider sends 4-digit OTPs
-    if (!otpToVerify || otpToVerify.length !== 4) {
-      setState(prev => ({ ...prev, error: 'Please enter a valid 4 digit OTP' }));
-      return;
-    }
-
-    if (!verificationId?.trim()) {
-      setState(prev => ({ ...prev, error: 'Verification session expired. Please request a new OTP.' }));
-      return;
-    }
-
-    // Prevent duplicate verification calls using ref (not state)
-    if (verifyingOtpRef.current) {
-      return;
-    }
-
-    // Set ref immediately to prevent race condition
-    verifyingOtpRef.current = true;
-
-    // VERIFIED: All 4 parameters (phone, otp, countryCode, verificationId) are supported
-    // - otpService.ts:217 - VerifyOtpOptions interface with all 4 params
-    // - functions/api/otp/handlers/verify.ts:16-20 - VerifyOtpBody accepts all 4
-    // - email-worker client:20-24 - VerifyOtpRequest includes all 4
-    // - MessageCentralService.ts:265-268 - verifyOTP(mobileNumber, verificationId, code, countryCode)
-    setState(prev => ({ ...prev, verifyingOtp: true, error: '' }));
-
-    try {
-      const result = await verifyOtpApi({
-        phone,
-        otp: otpToVerify,
-        countryCode,
-        verificationId,
-      });
-
-      if (result.success) setState(prev => ({ ...prev, otpVerified: true, verifyingOtp: false }));
-      else setState(prev => ({ ...prev, error: result.error || 'Invalid OTP', verifyingOtp: false }));
-    } catch {
-      setState(prev => ({
-        ...prev,
-        error: 'Failed to verify OTP. Please try again.',
-        verifyingOtp: false
-      }));
-    } finally {
-      // Always reset ref in finally block
-      verifyingOtpRef.current = false;
-    }
-  }, []);
 
   // Validate Step 1 fields
   const validateStep1 = (): boolean => {
@@ -522,18 +389,6 @@ const UnifiedSignup = () => {
     if (!state.lastName.trim()) { setState(prev => ({ ...prev, error: 'Please enter your last name' })); return false; }
     if (!state.dateOfBirth) { setState(prev => ({ ...prev, error: 'Please enter your date of birth' })); return false; }
     if (!state.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) { setState(prev => ({ ...prev, error: 'Please enter a valid email' })); return false; }
-
-    // Phone number validation based on environment
-    if (!isDevEnvironment) {
-      // Production: Phone number is required
-      if (!state.phone) { setState(prev => ({ ...prev, error: 'Please enter your mobile number' })); return false; }
-      if (state.phone.length < 7 || state.phone.length > 15) { setState(prev => ({ ...prev, error: 'Please enter a valid phone number (7-15 digits)' })); return false; }
-      if (!state.otpVerified) { setState(prev => ({ ...prev, error: 'Please verify your phone number' })); return false; }
-    } else {
-      // Localhost: Phone number is optional, but if provided, must be verified
-      if (state.phone && (state.phone.length < 7 || state.phone.length > 15)) { setState(prev => ({ ...prev, error: 'Please enter a valid phone number (7-15 digits)' })); return false; }
-      if (state.phone && !state.otpVerified) { setState(prev => ({ ...prev, error: 'Please verify your phone number' })); return false; }
-    }
 
     if (!state.password || state.password.length < PASSWORD_MIN) { setState(prev => ({ ...prev, error: `Password must be at least ${PASSWORD_MIN} characters` })); return false; }
     const typesCount = [/[A-Z]/, /[a-z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter(r => r.test(state.password!)).length;
@@ -608,7 +463,7 @@ const UnifiedSignup = () => {
           firstName: state.firstName,
           lastName: state.lastName,
           email: state.email,
-          phone: state.phone,
+          phone: undefined,
           countryCode: state.countryCode,
           password: state.password,
           country: state.country,
@@ -648,7 +503,7 @@ const UnifiedSignup = () => {
           user_metadata: {
             firstName: state.firstName.trim(),
             lastName: state.lastName.trim(),
-            phone: state.phone.trim() || null,
+            phone: null,
             avatarUrl: null,
           },
         });
@@ -664,7 +519,7 @@ const UnifiedSignup = () => {
           user_metadata: {
             firstName: state.firstName.trim(),
             lastName: state.lastName.trim(),
-            phone: state.phone.trim() || null,
+            phone: null,
             avatarUrl: null,
           },
         });
@@ -708,7 +563,7 @@ const UnifiedSignup = () => {
           email: emailToUse, // Use the forced email, not state.email
           firstName: state.firstName,
           lastName: state.lastName,
-          phone: state.phone || undefined,
+          phone: undefined,
           role: state.selectedRole,
           dateOfBirth: state.dateOfBirth || undefined,
           country: state.country || undefined,
@@ -1180,122 +1035,33 @@ const UnifiedSignup = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Mobile Number
-                    {isDevEnvironment && <span className="text-gray-400 text-xs">(Optional)</span>}
-                    {!isDevEnvironment && <span className="text-red-500">*</span>}
+                    Mobile Number <span className="text-gray-400 text-xs">(Optional)</span>
                   </label>
                   <div className="flex items-center gap-3">
-                    <div className="flex-1 flex items-center border rounded-xl bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all border-gray-200">
+                    <div className="flex-1 flex items-center border rounded-xl bg-gray-100 transition-all border-gray-200 opacity-75">
                       {/* Custom Country Code Dropdown */}
-                      <div className="relative" ref={countryCodeRef}>
+                      <div className="relative">
                         <button
                           type="button"
-                          onClick={() => setCountryCodeDropdownOpen(!countryCodeDropdownOpen)}
-                          className="flex items-center gap-2 h-full pl-4 pr-3 py-3 bg-transparent text-sm font-medium text-gray-700 outline-none cursor-pointer hover:bg-gray-100 rounded-l-xl transition-colors"
+                          disabled
+                          className="flex items-center gap-2 h-full pl-4 pr-3 py-3 bg-transparent text-sm font-medium text-gray-500 outline-none cursor-not-allowed rounded-l-xl transition-colors"
                         >
                           <span className="text-xl">{selectedCountry.flag}</span>
                           <span className="text-gray-700">{selectedCountry.dialCode}</span>
-                          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${countryCodeDropdownOpen ? 'rotate-180' : ''}`} />
+                          <ChevronDown className="w-4 h-4 text-gray-400" />
                         </button>
-
-                        {/* Dropdown Menu */}
-                        {countryCodeDropdownOpen && (
-                          <div className="absolute top-full left-0 mt-1 w-64 max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl z-50 py-1">
-                            {COUNTRY_CODES.map(cc => (
-                              <button
-                                key={cc.code}
-                                type="button"
-                                onClick={() => {
-                                  setState(prev => ({ ...prev, countryCode: cc.dialCode }));
-                                  setCountryCodeDropdownOpen(false);
-                                }}
-                                className={`w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-blue-50 transition-colors ${state.countryCode === cc.dialCode ? 'bg-blue-50 text-blue-700' : 'text-gray-700'}`}
-                              >
-                                <span className="text-xl">{cc.flag}</span>
-                                <span className="flex-1 font-medium">{cc.name}</span>
-                                <span className="text-gray-500 text-sm">{cc.dialCode}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
                       </div>
 
                       {/* Divider */}
                       <div className="h-6 w-px bg-gray-300"></div>
 
                       <div className="relative flex-1">
-                        <input type="tel" name="phone" value={state.phone} onChange={handleInputChange} placeholder="Phone number" className="block w-full px-3 py-3 bg-transparent border-none outline-none text-gray-900 placeholder-gray-400" />
+                        <input type="tel" name="phone" value={state.phone} disabled placeholder="Phone number disabled" className="block w-full px-3 py-3 bg-transparent border-none outline-none text-gray-500 placeholder-gray-400 cursor-not-allowed" />
                       </div>
                     </div>
 
-                    {/* Verify Button - Shows when phone is entered and not verified */}
-                    {!state.otpVerified && state.phone.length >= 7 && (
-                      <button
-                        type="button"
-                        onClick={handleSendOtp}
-                        disabled={state.sendingOtp}
-                        className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md flex items-center gap-2 whitespace-nowrap"
-                      >
-                        {state.sendingOtp ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Sending...
-                          </>
-                        ) : state.otpSent ? (
-                          'Resend'
-                        ) : (
-                          'Verify'
-                        )}
-                      </button>
-                    )}
-
-                    {/* Verified Badge */}
-                    {state.otpVerified && (
-                      <div className="px-4 py-3 bg-green-50 text-green-700 font-semibold rounded-xl flex items-center gap-2 whitespace-nowrap border border-green-200">
-                        <CheckCircle className="w-4 h-4" />
-                        Verified
-                      </div>
-                    )}
                   </div>
                 </div>
-
-                {/* Show OTP input */}
-                {state.otpSent && !state.otpVerified && (
-                  <div className="animate-in fade-in slide-in-from-top-2 space-y-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Verification Code (4 digits)</label>
-                    {/* Reusable OTP Input Component */}
-                    <OtpInput
-                      length={4}
-                      value={state.otp}
-                      onChange={(value) => setState(prev => ({ ...prev, otp: value }))}
-                      onComplete={(completedOtp) => {
-                        handleVerifyOtp(completedOtp);
-                      }}
-                      disabled={state.verifyingOtp}
-                      autoFocus={true}
-                      error={state.error && state.error.toLowerCase().includes('otp')}
-                    />
-
-                    {/* Verify Button */}
-                    <div className="flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() => handleVerifyOtp()}
-                        disabled={state.verifyingOtp || state.otp.length !== 4}
-                        className="px-8 py-3 bg-gray-900 text-white font-semibold rounded-xl hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md flex items-center gap-2"
-                      >
-                        {state.verifyingOtp ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Verifying...
-                          </>
-                        ) : (
-                          'Verify'
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 <div className="space-y-4">
                   <div>

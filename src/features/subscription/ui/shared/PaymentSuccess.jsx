@@ -32,6 +32,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getRouteForRole } from '@/features/auth/lib/roleBasedRouter';
 import { useSubscription } from '@/features/subscription/model/subscriptionStore';
 import { useSubscriptionQuery } from '@/features/subscription/model/useSubscriptionQuery';
+import { markPostSubscriptionAccessNotice } from '@/app/components/PostSubscriptionAccessModal';
 import { queryKeys } from '@/shared/lib/queryKeys';
 import { useAuthStore, useUser, useUserRole } from '@/shared/model/authStore';
 import { useQueryClient } from '@tanstack/react-query';
@@ -254,6 +255,7 @@ function useNavigationState(cacheRefresh, getDashboardUrl, navigate) {
       // to run post-payment sync if needed.
       const dashboardUrl = getDashboardUrl();
       log.info('Navigating to:', dashboardUrl);
+      markPostSubscriptionAccessNotice();
       navigate(dashboardUrl, {
         state: { fromPayment: true },
         replace: false,
@@ -266,6 +268,7 @@ function useNavigationState(cacheRefresh, getDashboardUrl, navigate) {
         // than showing a dashboard with a momentary loading state.
         toast.error('Cache refresh failed, but your subscription is active.');
         const dashboardUrl = getDashboardUrl();
+        markPostSubscriptionAccessNotice();
         navigate(dashboardUrl, { state: { fromPayment: true } });
       }
     }
@@ -638,6 +641,12 @@ function PaymentSuccess() {
     }
   }, [verificationError, user, navigate]);
 
+  useEffect(() => {
+    if (activationStatus === ACTIVATION_STATES.ACTIVATED) {
+      markPostSubscriptionAccessNotice();
+    }
+  }, [activationStatus]);
+
   // Handle receipt download using presigned URL
   const handleDownloadReceipt = useCallback(async () => {
     try {
@@ -755,7 +764,7 @@ function PaymentSuccess() {
               </>
             ) : (
               <>
-                Go to Dashboard <ArrowRight className="w-4 h-4" />
+                Continue <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>

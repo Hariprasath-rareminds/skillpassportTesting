@@ -9,6 +9,7 @@ import { getLogger } from '@/shared/config/logging';
 import { trackPageView } from './shared/lib/analytics';
 import { ssoClient } from '@/shared/api/ssoClient';
 import { MaintenanceGuard } from './app/providers/MaintenanceGuard';
+import { PostSubscriptionAccessModal } from './app/components/PostSubscriptionAccessModal';
 
 
 const logger = getLogger('app');
@@ -123,6 +124,7 @@ function App() {
             <MaintenanceGuard>
               <TokenRefreshErrorNotification />
               <AppRoutes />
+              <PostSubscriptionAccessModal />
             </MaintenanceGuard>
           </EmailVerificationGuard>
           <HotToaster
