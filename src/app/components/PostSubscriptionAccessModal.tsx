@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, LogOut } from 'lucide-react';
+import { CheckCircle2, LogIn } from 'lucide-react';
 import { useAuthStore } from '@/shared/model/authStore';
 
 const STORAGE_KEY = 'post_subscription_access_notice';
@@ -14,7 +14,7 @@ export function PostSubscriptionAccessModal() {
   const navigate = useNavigate();
   const logout = useAuthStore((state) => state.logout);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const shouldShow =
     isAuthenticated &&
@@ -34,16 +34,16 @@ export function PostSubscriptionAccessModal() {
     };
   }, [shouldShow]);
 
-  const handleReturnHome = async () => {
-    if (isLoggingOut) return;
+  const handleMoveToLogin = async () => {
+    if (isNavigating) return;
 
-    setIsLoggingOut(true);
+    setIsNavigating(true);
     sessionStorage.removeItem(STORAGE_KEY);
 
     try {
       await logout();
     } finally {
-      navigate('/', { replace: true });
+      navigate('/login', { replace: true });
     }
   };
 
@@ -62,25 +62,25 @@ export function PostSubscriptionAccessModal() {
         </div>
 
         <h2 id="post-subscription-title" className="text-xl font-semibold text-slate-950">
-          Subscription activated
+          Test Environment
         </h2>
 
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          Your access has been updated. Please sign in again to continue with the latest subscription permissions.
+          Your subscription has been activated. Please sign in again to access the protected content with your new subscription permissions.
         </p>
 
         <button
           type="button"
-          onClick={handleReturnHome}
-          disabled={isLoggingOut}
+          onClick={handleMoveToLogin}
+          disabled={isNavigating}
           className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {isLoggingOut ? (
-            'Signing out...'
+          {isNavigating ? (
+            'Redirecting...'
           ) : (
             <>
-              <LogOut className="h-4 w-4" />
-              Sign out and return home
+              <LogIn className="h-4 w-4" />
+              Move to Login Page
             </>
           )}
         </button>

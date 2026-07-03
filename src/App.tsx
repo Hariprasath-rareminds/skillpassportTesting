@@ -10,6 +10,8 @@ import { trackPageView } from './shared/lib/analytics';
 import { ssoClient } from '@/shared/api/ssoClient';
 import { MaintenanceGuard } from './app/providers/MaintenanceGuard';
 import { PostSubscriptionAccessModal } from './app/components/PostSubscriptionAccessModal';
+import { TestEnvironmentBanner } from './app/components/TestEnvironmentBanner';
+import { PasskeyLockModal } from './app/components/PasskeyLockModal';
 
 
 const logger = getLogger('app');
@@ -122,6 +124,8 @@ function App() {
         <TourWrapper>
           <EmailVerificationGuard>
             <MaintenanceGuard>
+              <PasskeyLockModal />
+              <TestEnvironmentBanner />
               <TokenRefreshErrorNotification />
               <AppRoutes />
               <PostSubscriptionAccessModal />
